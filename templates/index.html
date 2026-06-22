@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coimbatore Junction — Railway Announcement Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+
+<body>
+
+  <header>
+    <h1>
+      <img src="{{ url_for('static', filename='logo.png') }}" class="header-logo" alt="Coimbatore Station Logo">
+      Coimbatore Junction — Train Announcement System
+    </h1>
+    <nav>
+      <a href="/">Generate</a>
+      <a href="/history">History</a>
+    </nav>
+  </header>
+
+  <div class="container">
+
+    <!-- Flash Messages Layer -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    {% for category, message in messages %}
+    <div class="alert alert-{{ category }}">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+    {% endwith %}
+
+
+
+    <!-- Quick Sample Train Toggles -->
+    {% if sample_trains %}
+    <div class="sample-bar">
+      <span>Quick load:</span>
+      {% for train in sample_trains %}
+      <span class="chip" onclick="loadSample({{ loop.index0 }})">{{ train.train_name }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Main Entry Card -->
+    <div class="card">
+      <h2><span class="icon">📝</span> Enter Train Details</h2>
+      <form action="/generate" method="POST" id="announcementForm">
+
+        <!-- Section: Identification -->
+        <div style="margin-bottom: 2rem;">
+          <h3
+            style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em;">
+            1. Train Identification</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="train_no">Train Number</label>
+              <div style="display: flex; gap: 0.5rem; align-items: flex-end;">
+                <input type="text" id="train_no" name="train_no" placeholder="e.g. 12674" required
+                  style="flex-grow: 1;" />
+                <button type="button" id="fetch_btn" class="btn btn-secondary" onclick="fetchTrainData()"
+                  title="Fetch live location and time from NTES">
+                  <span>🔄</span> Fetch
+                </button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="train_name">Train Name</label>
+              <input type="text" id="train_name" name="train_name" placeholder="e.g. Cheran Express" required />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Route & Timing -->
+        <div style="margin-bottom: 2rem;">
+          <h3
+            style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em;">
+            2. Route & Schedule</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="origin">From (Origin)</label>
+              <input type="text" id="origin" name="origin" placeholder="e.g. Chennai Central" required />
+            </div>
+            <div class="form-group">
+              <label for="destination">To (Destination)</label>
+              <input type="text" id="destination" name="destination" placeholder="e.g. Coimbatore Junction" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="via">Via (Stations)</label>
+              <input type="text" id="via" name="via" placeholder="e.g. Salem, Erode" />
+            </div>
+            <div class="form-group">
+              <label for="platform">Platform Number</label>
+              <input type="text" id="platform" name="platform" placeholder="e.g. 5" required />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Announcement Details -->
+        <div style="margin-bottom: 2rem;">
+          <h3
+            style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.05em;">
+            3. Announcement Specs</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="status">Announcement Type</label>
+              <select id="status" name="status" onchange="handleStatusChange(this.value)">
+                <option value="on_time">On Time (Arrival)</option>
+                <option value="delayed">Delayed</option>
+                <option value="departure">Departure</option>
+                <option value="originating">Originating</option>
+                <option value="terminating">Terminating</option>
+              </select>
+            </div>
+            <div class="form-group" id="arrival-group">
+              <label for="arrival_time">Arrival Time</label>
+              <input type="time" id="arrival_time" name="arrival_time" />
+            </div>
+            <div class="form-group" id="departure-group">
+              <label for="departure_time">Departure Time</label>
+              <input type="time" id="departure_time" name="departure_time" />
+            </div>
+          </div>
+
+          <div class="form-row" id="delay-row" style="display:none;">
+            <div class="form-group">
+              <label for="delay_duration" style="color: var(--error-color);">Delay Duration</label>
+              <input type="text" id="delay_duration" name="delay_duration" placeholder="e.g. 20 minutes"
+                style="border-color: var(--error-color);" />
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="submit" class="btn btn-primary">
+            <span>✨</span> Generate Announcements
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="clearForm()">
+            Clear Form
+          </button>
+        </div>
+
+      </form>
+    </div>
+
+    <p class="branding-footer" style="margin-top: 1rem; border-top: none;">
+      Indian Railways - Lifeline of the nation
+    </p>
+
+  </div>
+
+  <footer>
+    <p>Coimbatore Junction (CBE) &middot; Southern Railway &middot; Indian Railways</p>
+  </footer>
+
+
+  <script>
+    // Auto-hide alert messages after 3 seconds
+    setTimeout(() => {
+      document.querySelectorAll('.alert').forEach(alert => {
+        alert.style.transition = 'opacity 0.6s ease';
+        alert.style.opacity = '0';
+        setTimeout(() => alert.remove(), 600);
+      });
+    }, 3000);
+
+    // Data for sample chips
+    const samples = {{ sample_trains | tojson }};
+
+    /**
+     * Loads a pre-defined sample train into the form.
+     */
+    function loadSample(i) {
+      const t = samples[i];
+      if (!t) return;
+
+      document.getElementById('train_name').value = t.train_name || '';
+      document.getElementById('train_no').value = t.train_no || '';
+      document.getElementById('origin').value = t.origin || '';
+      document.getElementById('destination').value = t.destination || '';
+      document.getElementById('platform').value = t.platform || '';
+      document.getElementById('arrival_time').value = t.arrival_time || '';
+      document.getElementById('departure_time').value = t.departure_time || '';
+      document.getElementById('status').value = t.status || 'on_time';
+      document.getElementById('delay_duration').value = t.delay_duration || '';
+
+      handleStatusChange(t.status || 'on_time');
+    }
+
+    /**
+     * Toggles visibility of form groups based on the announcement type.
+     */
+    function handleStatusChange(status) {
+      const delayRow = document.getElementById('delay-row');
+      const arrivalGrp = document.getElementById('arrival-group');
+      const departureGrp = document.getElementById('departure-group');
+
+      // Default: show both time fields, hide delay
+      delayRow.style.display = 'none';
+      arrivalGrp.style.display = '';
+      departureGrp.style.display = '';
+
+      if (status === 'delayed') {
+        delayRow.style.display = '';
+      } else if (status === 'departure') {
+        arrivalGrp.style.display = 'none';
+      } else if (status === 'originating') {
+        arrivalGrp.style.display = 'none';
+        document.getElementById('arrival_time').value = '';
+      } else if (status === 'terminating') {
+        departureGrp.style.display = 'none';
+        document.getElementById('departure_time').value = '';
+      }
+    }
+
+    /**
+     * Resets the form and UI state.
+     */
+    function clearForm() {
+      document.getElementById('announcementForm').reset();
+      handleStatusChange('on_time');
+    }
+
+    /**
+     * Fetches live data from the internal API bridge to NTES.
+     */
+    async function fetchTrainData() {
+      const trainNo = document.getElementById('train_no').value.trim();
+
+      if (!trainNo || trainNo.length < 5) {
+        alert("Please enter a valid 5-digit train number.");
+        return;
+      }
+
+      const btn = document.getElementById('fetch_btn');
+      const originalText = btn.innerText;
+
+      // UI Loading State
+      btn.innerText = "Fetching...";
+      btn.disabled = true;
+
+      try {
+        const response = await fetch(`/api/fetch-train/${trainNo}`);
+        const result = await response.json();
+
+        if (result.success) {
+          const data = result.data;
+
+          // Populate fields from API response
+          document.getElementById('train_name').value = data.train_name || '';
+          document.getElementById('origin').value = data.origin || '';
+          document.getElementById('destination').value = data.destination || '';
+          document.getElementById('platform').value = data.platform || '';
+          document.getElementById('arrival_time').value = data.arrival_time || '';
+          document.getElementById('departure_time').value = data.departure_time || '';
+          document.getElementById('status').value = data.status || 'on_time';
+          document.getElementById('delay_duration').value = data.delay_duration || '';
+
+          handleStatusChange(data.status || 'on_time');
+          console.log("[fetch] Success:", data);
+        } else {
+          alert("Notice: " + result.message);
+        }
+      } catch (error) {
+        console.error("[fetch] Error:", error);
+        alert("Failed to reach server. Please ensure the app is running and RapidAPI keys are valid.");
+      } finally {
+        // Reset UI state
+        btn.innerText = originalText;
+        btn.disabled = false;
+      }
+    }
+
+
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ result.train_name }} ({{ result.train_number }}) — Announcement</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+<header>
+  <h1>
+  <img src="{{ url_for('static', filename='logo.png') }}" class="header-logo" alt="Coimbatore Station Logo">
+  Coimbatore Junction — Train Announcement System</h1>
+  <nav>
+    <a href="/">Generate</a>
+    <a href="/history">History</a>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- Train Details Summary Cards -->
+  <div class="summary-grid">
+    <div class="summary-card">
+      <span class="label">Train Name</span>
+      <span class="value">{{ result.train_name }}</span>
+    </div>
+    <div class="summary-card">
+      <span class="label">Train Number</span>
+      <span class="value">{{ result.train_number }}</span>
+    </div>
+    <div class="summary-card">
+      <span class="label">From -> To</span>
+      <span class="value">{{ train.get('origin', '') }} → {{ train.get('destination', '') }}</span>
+    </div>
+    <div class="summary-card">
+      <span class="label">Platform</span>
+      <span class="value">{{ train.get('platform', 'TBA') }}</span>
+    </div>
+    <div class="summary-card">
+      <span class="label">Status</span>
+      {% set status = train.get('status', 'on_time') %}
+      {% if status == 'delayed' %}
+        <span class="badge badge-delayed">Delayed {{ train.get('delay_duration', '') }}</span>
+      {% elif status == 'departure' %}
+        <span class="badge badge-ontime">Departing</span>
+      {% else %}
+        <span class="badge badge-ontime">On Time</span>
+      {% endif %}
+    </div>
+    <div class="summary-card">
+      <span class="label">Time</span>
+      <span class="value">
+        {% if status == 'departure' %}
+          {{ train.get('departure_time', '') }}
+        {% else %}
+          {{ train.get('arrival_time', '') }}
+        {% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- Back Button & Actions -->
+  <div class="btn-row" style="margin-bottom:24px;">
+    {% if from_history is defined and from_history %}
+      <a href="/history" class="btn btn-secondary">← Back to History</a>
+    {% else %}
+      <a href="/" class="btn btn-secondary">← Generate Another</a>
+    {% endif %}
+  </div>
+
+  <!-- Multilingual Announcements Section -->
+  <h2 class="section-title">
+    <span class="icon">📢</span> Multilingual Announcements
+  </h2>
+
+  <div class="announcement-grid">
+    {% for lang in languages %}
+    {% set info = display[lang] %}
+    <div class="announcement-card">
+      <div class="card-header">
+        <span class="flag">{{ info.flag }}</span>
+        <span class="lang-label">{{ info.label }}</span>
+      </div>
+      <div class="card-body">
+        <div class="announcement-text">{{ info.text }}</div>
+      </div>
+      <div class="card-footer">
+        {% if audio_paths and audio_paths.get(lang) %}
+          <div class="audio-player">
+            <audio controls preload="none"
+                   src="{{ url_for('serve_audio', filename=audio_paths[lang]) }}">
+            </audio>
+            <a href="{{ url_for('serve_audio', filename=audio_paths[lang]) }}"
+               download="{{ audio_paths[lang] }}"
+               class="download-icon" title="Download Audio">
+              📥
+            </a>
+          </div>
+        {% else %}
+          <span class="no-audio">Audio Processing...</span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<footer>Coimbatore Junction &mdash; Southern Railway &mdash; Indian Railways</footer>
+</body>
+</html>

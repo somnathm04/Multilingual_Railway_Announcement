@@ -1,0 +1,7 @@
+google-genai
+flask
+gtts
+python-dotenv
+requests
+groq
+pydub
